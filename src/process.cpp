@@ -16,32 +16,32 @@ using std::vector;
 //-----------------------------------------------------------------------------
 
 // Return this process's ID
-int Process::Pid() { 
+int Process::Pid() const { 
   return pid_; 
 }
 
 // Return this process's CPU utilization
-float Process::CpuUtilization() { 
+float Process::CpuUtilization() const { 
   return cpu_utilization_;
 }
 
 // Return the command that generated this process
-string Process::Command() { 
+string Process::Command() const { 
   return command_; 
 }
 
 // Return this process's memory utilization
-string Process::Ram() { 
+string Process::Ram() const { 
   return ram_;
 }
 
 // Return the user (name) that generated this process
-string Process::User() { 
+string Process::User() const { 
   return user_; 
 }
 
 // Return the age of this process (in seconds)
-long Process::UpTime() { 
+long Process::UpTime() const { 
   return up_time_;
 }
 
