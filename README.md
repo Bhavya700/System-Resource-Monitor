@@ -1,47 +1,138 @@
-# Linux System Monitor
+# System Resource Monitor
 
-A system monitor for Linux developed in C++ 17 like the htop utility based on the ncurses display.
-
-This implementation is based on the starter code for System Monitor Project in the Object Oriented Programming Course of the [Udacity C++ Nanodegree Program](https://www.udacity.com/course/c-plus-plus-nanodegree--nd213). 
+A real-time system monitoring tool in C++17 that parses the /proc filesystem to collect CPU, memory, and process metrics, featuring an htop-like ncurses terminal UI with advanced performance optimizations.
 
 ![System Monitor](images/system_monitor.png)
 
-## ncurses
-[ncurses](https://www.gnu.org/software/ncurses/) is a library that facilitates text-based graphical output in the terminal. This project relies on ncurses for display output.
+## Features
 
-You can install ncurses within your own Linux environment: `sudo apt install libncurses5-dev libncursesw5-dev`
+### Core Functionality
+- **Real-time Metrics**: Monitors CPU utilization, memory usage, running processes, and system uptime
+- **/proc Filesystem Parsing**: Efficiently reads system statistics from Linux /proc virtual filesystem
+- **ncurses Terminal UI**: Interactive text-based display similar to htop
+- **Process Management**: Lists and sorts processes by CPU utilization
 
-## How to build
-1. Clone the project repository: `git clone https://github.com/itornaza/cpp-system-monitor.git`
+### Performance Optimizations
+- **C++17**: Leverages modern C++ features and standards
+- **Struct-of-Arrays (SoA) Layout**: Optimized memory layout for better cache locality during display loops
+- **Shared Memory IPC**: Inter-process communication enables concurrent metric logging
+- **Concurrent Logger**: Separate `logger` executable reads metrics via shared memory with microsecond-precision timestamps
 
-2. Build the project: `make build`
+## Architecture
 
-3. Run the resulting executable: `./build/monitor`
+### Components
+1. **`monitor`**: Main executable with ncurses UI that displays system metrics and updates shared memory
+2. **`logger`**: Concurrent logging daemon that reads from shared memory and outputs timestamped metrics
 
-## Make
-This project uses [Make](https://www.gnu.org/software/make/). The Makefile has four targets:
-* `build` compiles the source code and generates an executable
-* `format` applies [ClangFormat](https://clang.llvm.org/docs/ClangFormat.html) to style the source code
-* `debug` compiles the source code and generates an executable, including debugging symbols
-* `clean` deletes the `build/` directory, including all of the build artifacts
+### Data Flow
+```
+/proc filesystem → LinuxParser → System (SoA) → NCursesDisplay
+                                      ↓
+                              Shared Memory IPC
+                                      ↓
+                                   Logger
+```
 
-## System information
-System information for the process manager is derived from the following system files:
+## Building
 
-1. Kernel information - `/proc/version`
-2. Operating system - `/etc/os-release`
-3. Memory utilization - `/proc/meminfo`
-4. Total processes - `/proc/meminfo` 
-5. Running processes - `/proc/meminfo`
-6. Up time - `/proc/uptime`
-7. CPU usage - `/proc/stat`
+### Prerequisites
+- C++17 compatible compiler (GCC 7+ or Clang 5+)
+- CMake 3.10+
+- ncurses development library
 
-Processes information also resides mainly in the `/proc/` directory:
-1. PID - `/proc/[pid]` where pid is in any directory having an integer for its name
-2. UID - `/proc/[pid]/status`
-3. Username - `/etc/passwd`
-4. Processor utilization - `/proc/[pid]/stat`
-5. Memory utilization - `/proc/[pid]/stat`
-6. Command - `/proc/[pid]/cmdline`
+**Install ncurses on Ubuntu/Debian:**
+```bash
+sudo apt install libncurses5-dev libncursesw5-dev
+```
 
-More information about proc in the [man page](http://man7.org/linux/man-pages/man5/proc.5.html) or enter `man proc` at the command line.
+### Build Instructions
+```bash
+# Clone the repository
+git clone <your-repo-url>
+cd SystemResourceMonitor
+
+# Build with CMake
+mkdir build && cd build
+cmake ..
+make
+
+# Run the monitor
+./monitor
+
+# In a separate terminal, run the logger
+./logger
+```
+
+### Make Targets
+The included Makefile provides the following targets:
+- `make build`: Compile and generate executables
+- `make format`: Apply ClangFormat to source code
+- `make debug`: Build with debugging symbols
+- `make clean`: Remove build artifacts
+
+## Usage
+
+### Monitor
+Launch the main system monitor:
+```bash
+./build/monitor
+```
+The UI will display:
+- System information (OS, Kernel)
+- CPU and memory utilization bars
+- Process count and uptime
+- Top processes sorted by CPU usage
+
+Press `Ctrl+C` to exit.
+
+### Concurrent Logger
+Launch the logger in a separate terminal:
+```bash
+./build/logger
+```
+The logger will:
+- Connect to the shared memory segment created by `monitor`
+- Output real-time metrics with microsecond timestamps
+- Update every 500ms
+
+## System Information Sources
+
+The monitor reads from the following system files:
+
+**System-wide:**
+- Kernel: `/proc/version`
+- OS: `/etc/os-release`
+- Memory: `/proc/meminfo`
+- Processes: `/proc/stat`
+- Uptime: `/proc/uptime`
+- CPU: `/proc/stat`
+
+**Per-process:**
+- PID: `/proc/[pid]/`
+- UID: `/proc/[pid]/status`
+- Username: `/etc/passwd`
+- CPU utilization: `/proc/[pid]/stat`
+- Memory: `/proc/[pid]/status`
+- Command: `/proc/[pid]/cmdline`
+
+For more details, see the [proc man page](http://man7.org/linux/man-pages/man5/proc.5.html) or run `man proc`.
+
+## Technical Highlights
+
+- **Struct-of-Arrays Pattern**: Process data stored in parallel vectors (`pids_`, `users_`, `cpu_utilizations_`, etc.) for improved cache performance
+- **IPC with Shared Memory**: Uses POSIX shared memory (`shm_open`, `mmap`) for zero-copy data sharing
+- **Microsecond Timestamps**: `std::chrono` provides high-resolution logging timestamps
+- **Minimal Overhead**: Efficient parsing and display update strategy minimizes resource consumption
+
+## Platform Support
+
+**Primary:** Linux (requires /proc filesystem)  
+**Development:** macOS compatibility layer included for testing (uses mock data)
+
+## Credits
+
+Based on the starter code from the [Udacity C++ Nanodegree Program](https://www.udacity.com/course/c-plus-plus-nanodegree--nd213), enhanced with modern C++ practices and performance optimizations.
+
+## License
+
+See LICENSE file for details.
