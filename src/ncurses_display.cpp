@@ -52,8 +52,7 @@ void NCursesDisplay::DisplaySystem(System& system, WINDOW* window) {
   wrefresh(window);
 }
 
-void NCursesDisplay::DisplayProcesses(std::vector<Process>& processes,
-                                      WINDOW* window, int n) {
+void NCursesDisplay::DisplayProcesses(System& system, WINDOW* window, int n) {
   int row{0};
   int const pid_column{2};
   int const user_column{9};
@@ -69,20 +68,29 @@ void NCursesDisplay::DisplayProcesses(std::vector<Process>& processes,
   mvwprintw(window, row, time_column, "TIME+");
   mvwprintw(window, row, command_column, "COMMAND");
   wattroff(window, COLOR_PAIR(2));
-  for (int i = 0; i < n; ++i) {
-    mvwprintw(window, ++row, pid_column, to_string(processes[i].Pid()).c_str());
-    mvwprintw(window, row, user_column, processes[i].User().c_str());
-    float cpu = processes[i].CpuUtilization() * 100;
+  
+  const auto& pids = system.Pids();
+  const auto& users = system.Users();
+  const auto& cpus = system.CpuUtilizations();
+  const auto& rams = system.Rams();
+  const auto& uptimes = system.Uptimes();
+  const auto& commands = system.Commands();
+
+  int count = 0;
+  for (size_t i = 0; i < pids.size() && count < n; ++i, ++count) {
+    mvwprintw(window, ++row, pid_column, to_string(pids[i]).c_str());
+    mvwprintw(window, row, user_column, users[i].c_str());
+    float cpu = cpus[i] * 100;
     mvwprintw(window, row, cpu_column, to_string(cpu).substr(0, 4).c_str());
-    mvwprintw(window, row, ram_column, processes[i].Ram().c_str());
+    mvwprintw(window, row, ram_column, rams[i].c_str());
     mvwprintw(window, row, time_column,
-              Format::ElapsedTime(processes[i].UpTime()).c_str());
+              Format::ElapsedTime(uptimes[i]).c_str());
     mvwprintw(window, row, command_column,
-              processes[i].Command().substr(0, window->_maxx - 46).c_str());
+              commands[i].substr(0, getmaxx(window) - 46).c_str());
   }
 }
 
-void NCursesDisplay::Display(System& system, int n) {
+void NCursesDisplay::Display(System& system, SharedMetrics* shared_metrics, int n) {
   initscr();      // start ncurses
   noecho();       // do not print input values
   cbreak();       // terminate ncurses on ctrl + c
@@ -91,7 +99,7 @@ void NCursesDisplay::Display(System& system, int n) {
   int x_max{getmaxx(stdscr)};
   WINDOW* system_window = newwin(9, x_max - 1, 0, 0);
   WINDOW* process_window =
-      newwin(3 + n, x_max - 1, system_window->_maxy + 1, 0);
+      newwin(3 + n, x_max - 1, getmaxy(system_window) + 1, 0);
 
   while (1) {
     init_pair(1, COLOR_BLUE, COLOR_BLACK);
@@ -99,7 +107,19 @@ void NCursesDisplay::Display(System& system, int n) {
     box(system_window, 0, 0);
     box(process_window, 0, 0);
     DisplaySystem(system, system_window);
-    DisplayProcesses(system.Processes(), process_window, n);
+    
+    system.RefreshProcesses();
+    DisplayProcesses(system, process_window, n);
+    
+    // Update Shared Memory
+    if (shared_metrics) {
+      shared_metrics->timestamp = std::chrono::duration_cast<std::chrono::microseconds>(
+          std::chrono::system_clock::now().time_since_epoch()).count();
+      shared_metrics->cpu_utilization = system.Cpu().Utilization();
+      shared_metrics->memory_utilization = system.MemoryUtilization();
+      shared_metrics->running_processes = system.RunningProcesses();
+    }
+
     wrefresh(system_window);
     wrefresh(process_window);
     refresh();
