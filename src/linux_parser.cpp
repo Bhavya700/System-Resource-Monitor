@@ -79,6 +79,12 @@ string LinuxParser::Kernel() {
 // BONUS: Update this to use std::filesystem
 vector<int> LinuxParser::Pids() {
   vector<int> pids;
+#ifdef __APPLE__
+  pids.push_back(1);
+  pids.push_back(2);
+  pids.push_back(3);
+  return pids;
+#else
   DIR* directory = opendir(kProcDirectory.c_str());
   struct dirent* file;
   while ((file = readdir(directory)) != nullptr) {
@@ -94,11 +100,17 @@ vector<int> LinuxParser::Pids() {
   }
   closedir(directory);
   return pids;
+#endif
 }
 
 // Reads and returns CPU utilization
 vector<string> LinuxParser::CpuUtilization() { 
   vector<string> timers;
+#ifdef __APPLE__
+  // user, nice, system, idle, iowait, ...
+  timers = {"100", "10", "20", "300", "5", "0", "0", "0", "0", "0"};
+  return timers;
+#else
   string timer;
   string line;
   string skip;
@@ -113,10 +125,14 @@ vector<string> LinuxParser::CpuUtilization() {
     }
   }
   return timers; 
+#endif
 }
 
 // Reads and returns the system memory utilization
 float LinuxParser::MemoryUtilization() { 
+#ifdef __APPLE__
+  return 0.5f;
+#else
   string skip;
   string temp;
   string line;
@@ -135,28 +151,40 @@ float LinuxParser::MemoryUtilization() {
   float mem_free = std::stof(memory[1]);
   mem = (mem_total - mem_free) / mem_total;
   return mem;
+#endif
 }
 
 // Reads and returns the total number of processes
 int LinuxParser::TotalProcesses() { 
+#ifdef __APPLE__
+  return 100;
+#else
   int t_processes = 0;
   string path = kProcDirectory + kStatFilename;
   string result = LinuxParser::KeyValParser("processes", path);
   t_processes = std::stoi(result);
   return t_processes;
+#endif
 }
 
 // Reads and returns the number of running processes
 int LinuxParser::RunningProcesses() { 
+#ifdef __APPLE__
+  return 5;
+#else
   int a_processes = 0;
   string path = kProcDirectory + kStatFilename;
   string result = LinuxParser::KeyValParser("procs_running", path);
   a_processes = std::stoi(result);
   return a_processes;
+#endif
 }
 
 // Reads and returns the system uptime
 long LinuxParser::UpTime() { 
+#ifdef __APPLE__
+  return 3600;
+#else
   long uptime = 0.0;
   string temp = "0.0";
   string line;
@@ -168,6 +196,7 @@ long LinuxParser::UpTime() {
   }
   uptime = std::atoi(temp.c_str());
   return uptime; 
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -203,6 +232,9 @@ long LinuxParser::IdleJiffies() {
 
 // Reads and returns the number of active jiffies for a PID
 long LinuxParser::ActiveJiffies(int pid) { 
+#ifdef __APPLE__
+  return pid * 100;
+#else
   long a_jiffies = 0;
   string utime;
   string stime;
@@ -219,6 +251,7 @@ long LinuxParser::ActiveJiffies(int pid) {
   }
   a_jiffies = std::atol(utime.c_str()) + std::atol(stime.c_str());
   return a_jiffies;
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -227,12 +260,19 @@ long LinuxParser::ActiveJiffies(int pid) {
 
 // Reads and returns the user ID associated with a process
 string LinuxParser::Uid(int pid) { 
+#ifdef __APPLE__
+  return "1000";
+#else
   string path = kProcDirectory + "/" + std::to_string(pid) + kStatusFilename;
   return LinuxParser::KeyValParser("Uid:", path);
+#endif
 }
 
 // Reads and returns the user associated with a process
 string LinuxParser::User(int pid) {
+#ifdef __APPLE__
+  return "user" + std::to_string(pid);
+#else
   string line;
   string test_user;
   string test_uid;
@@ -254,16 +294,24 @@ string LinuxParser::User(int pid) {
     }
   }
   return user; 
+#endif
 }
 
 // Reads and returns the memory used by a process
 string LinuxParser::Ram(int pid) { 
+#ifdef __APPLE__
+  return "1024"; // KB
+#else
   string path = kProcDirectory + "/" + std::to_string(pid) + kStatusFilename;
   return LinuxParser::KeyValParser("VmSize:", path);
+#endif
 }
 
 // Reads and returns the uptime of a process
 long LinuxParser::UpTime(int pid) { 
+#ifdef __APPLE__
+  return 100 * pid;
+#else
   long ticks = 0;
   string line;
   string skip;
@@ -277,14 +325,19 @@ long LinuxParser::UpTime(int pid) {
     linestream >> ticks;
   }
   return ticks / sysconf(_SC_CLK_TCK);
+#endif
 }
 
 // Reads and returns the command associated with a process
 string LinuxParser::Command(int pid) { 
+#ifdef __APPLE__
+  return "command_" + std::to_string(pid);
+#else
   string line = "n/a";
   std::ifstream stream(kProcDirectory + std::to_string(pid) + kCmdlineFilename);
   if (stream.is_open()) {
     std::getline(stream, line);
   }
   return line;
+#endif
 }
